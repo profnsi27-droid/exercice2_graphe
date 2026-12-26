@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Graphes en Python, pas à pas</title>
+<meta name="claude:search" content="Animation pas à pas en français d’un exercice de Terminale NSI sur les graphes pondérés. On suit le code Python de la longueur d’un chemin, de la recherche récursive de tous les chemins et du plus court chemin, avec lecture, pause et variables.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Source+Code+Pro:wght@400;600&display=swap">
+<style>
+:root{--bg:#eef3f6;--card:#fff;--ink:#152733;--mut:#566b78;--line:#c9d6de;--road:#0b6e8f;--hot:#ffd166;--hotink:#152733;--ok:#2b8a57;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1c24;--card:#172833;--ink:#e6eff4;--mut:#9db1bd;--line:#2f4655;--road:#57c2e0;--ok:#5fcf90}}
+:root[data-theme=dark]{--bg:#0f1c24;--card:#172833;--ink:#e6eff4;--mut:#9db1bd;--line:#2f4655;--road:#57c2e0;--ok:#5fcf90}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:16px}
+h1{margin:0 0 12px;font-size:1.6rem}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true],#play{background:var(--road);border-color:var(--road);color:var(--bg);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+input[type=range]{width:100%;accent-color:var(--road)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0;margin-bottom:12px}
+pre{margin:0;overflow-x:auto;font:14px/1.9 "Source Code Pro",monospace}
+pre div{white-space:pre;padding:0 6px;width:max-content;min-width:100%;box-sizing:border-box}
+pre div.on{background:var(--hot);color:var(--hotink);font-weight:600}
+#why{border-left:6px solid var(--hot);min-height:5em}
+svg{width:100%;height:auto}
+line{stroke:var(--line);stroke-width:3}line.on{stroke:var(--road);stroke-width:7}
+circle{fill:var(--card);stroke:var(--mut);stroke-width:2}circle.on{fill:var(--road);stroke:var(--road)}circle.cur{fill:var(--hot);stroke:var(--ink)}
+text{fill:var(--ink);text-anchor:middle;dominant-baseline:central;font-size:15px}
+text.w{font-size:13px;paint-order:stroke;stroke:var(--card);stroke-width:5px}
+text.n{font-weight:700;font-size:18px}text.non{fill:var(--bg)}text.ncur{fill:var(--hotink)}
+code{font-family:"Source Code Pro",monospace;overflow-wrap:anywhere}
+h2{font-size:1rem;margin:0 0 6px}
+main{max-width:1500px;padding:12px 20px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}header h1{margin:0}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;border-bottom:2px solid var(--line);margin-bottom:12px}
+.bar .row{margin-bottom:6px}#intro{margin:0 0 8px}
+button,select{border:2px solid var(--mut);font-weight:700}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#count{margin-left:auto;font-weight:700}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px;align-items:start}
+.box{border-width:2px;margin-bottom:12px}
+pre{font-size:clamp(14px,1.15vw,17px);line-height:2}
+#why{font-size:1.2rem;border-left:8px solid var(--hot)}
+#vars{font-size:1.1rem}h2{font-size:1.15rem}
+line{stroke:var(--mut);stroke-opacity:.55;stroke-width:3}line.on{stroke-opacity:1;stroke-width:8}
+circle{stroke-width:3}text.w{font-size:16px;font-weight:700}text.n{font-size:20px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Exercice 2 : le code Python pas à pas</h1><button id="theme"></button></header>
+<div class="row" id="tabs"></div>
+<p id="intro"></p>
+<div class="bar">
+<div class="row">
+<button id="first">Début</button><button id="prev">Reculer</button><button id="play">Lecture</button><button id="next">Avancer</button><button id="stop">Arrêt</button>
+<label>Vitesse <select id="speed"><option value="4000">lente</option><option value="2500" selected>normale</option><option value="1200">rapide</option></select></label>
+<span id="count"></span>
+</div>
+<input type="range" id="bar" min="0" value="0" aria-label="Étape">
+</div>
+<div class="grid">
+<div><div class="box"><pre id="code"></pre></div><div class="box" id="why" aria-live="polite"></div></div>
+<div><div class="box"><svg id="g" viewBox="0 0 640 370" role="img" aria-label="Réseau routier"></svg></div>
+<div class="box"><h2>Variables</h2><div id="vars"></div></div></div>
+</div>
+<p>Raccourcis : flèches gauche et droite pour reculer et avancer, espace pour lecture ou pause, Échap pour arrêter.</p>
+</main>
+<script>
+const P={A:[45,175],B:[175,55],C:[190,175],D:[110,325],E:[345,130],F:[330,320],G:[480,260],H:[470,50],I:[595,165]};
+const G={A:{B:180,C:140,D:110},B:{A:180,C:80,E:160,F:210},C:{A:140,B:80,E:230},D:{A:110,F:300},E:{B:160,C:230,F:220,G:240,H:220},F:{B:210,D:300,E:220,G:200},G:{E:240,F:200,H:180,I:100},H:{E:220,G:180,I:140},I:{G:100,H:140}};
+const S={A:{B:180,C:140},B:{A:180,C:80,E:160},C:{A:140,B:80,E:230},E:{B:160,C:230}};
+const L=p=>p.slice(1).reduce((t,s,i)=>t+G[p[i]][s],0);
+const l=a=>"["+a.map(x=>"'"+x+"'").join(", ")+"]";
+const res=a=>a.length?a.map(r=>"("+r[0]+", "+l(r[1])+")").join("<br>"):"[ ]";
+const step=(line,why,vars,path=[],cur,graph=G)=>({line,why,vars,path:[...path],cur,graph});
+
+function q3(){const c=['A','D','F','E','H','I'],o=[];let p,t;
+const v=i=>({chemin:l(c),precedent:p?"'"+p+"'":"–",longueur:t??"–",i:i??"–"});
+const add=(n,w,i,k=1)=>o.push(step(n,w,v(i),c.slice(0,k),p));
+add(0,"On appelle la fonction avec le réseau et la liste des sommets à parcourir.");
+p=c[0];add(1,"<code>precedent</code> reçoit le premier sommet : le point de départ.");
+t=0;add(2,"L’accumulateur <code>longueur</code> commence à 0.");
+for(let i=1;i<c.length;i++){
+add(3,`Tour de boucle : i = ${i}. On vise le sommet <code>chemin[${i}]</code> = ${c[i]}.`,i,i);
+const d=G[p][c[i]],a=t;t+=d;add(4,`<code>reseau['${p}']['${c[i]}']</code> vaut ${d}. Donc longueur = ${a} + ${d} = <b>${t}</b>.`,i,i+1);
+p=c[i];add(5,`On est arrivé en ${p} : ce sommet devient <code>precedent</code>.`,i,i+1);}
+add(6,`La boucle est finie. La fonction renvoie <b>${t}</b>.`,5,6);return o}
+
+function q4(){const o=[],R=[];
+(function rec(dep,ch){
+const st=(n,w,s)=>o.push(step(n,w,{depart:"'"+dep+"'",chemin:l(ch),sommet:s?"'"+s+"'":"–","profondeur de récursion":ch.length,lst_chemins:res(R)},ch,dep,S));
+st(0,`Appel de <code>parcours</code> depuis ${dep}. Chaque appel possède son propre <code>chemin</code>.`);
+st(1,ch.length==1?"Premier appel : <code>chemin</code> vaut None.":"<code>chemin</code> a été transmis : le test est faux.");
+if(ch.length==1)st(2,"Le chemin commence au sommet de départ.");
+st(3,`Est-on arrivé ? ${dep} ${dep=='E'?"est":"n’est pas"} la destination E.`);
+if(dep=='E'){R.push([L(ch),ch]);st(4,`Cas de base : on ajoute le couple (${L(ch)}, chemin) à la liste.`);st(5,"<code>return</code> : on revient à l’appel précédent.");return}
+for(const s in S[dep]){
+st(6,`On examine le voisin ${s} de ${dep}.`,s);
+const vu=ch.includes(s);st(7,vu?`${s} est déjà dans <code>chemin</code> : on l’ignore pour ne pas tourner en rond.`:`${s} n’a pas encore été visité : on peut continuer.`,s);
+if(!vu){st(8,`Appel récursif depuis ${s} avec la nouvelle liste ${l([...ch,s])}.`,s);rec(s,[...ch,s]);st(6,`Retour dans l’appel de ${dep}. Son <code>chemin</code> est resté ${l(ch)} : c’est le retour arrière.`,s)}}
+})('A',['A']);return o}
+
+function q5(){const R=[[490,['A','B','C','E']],[340,['A','B','E']],[380,['A','C','B','E']],[370,['A','C','E']]],o=[];
+const add=(n,w,L_,best,k=[])=>o.push(step(n,w,{lst_chemins:res(L_),"minimum provisoire":best?res([best]):"–"},k,null,S));
+add(0,"On cherche le plus court chemin de A à E.",[]);
+add(1,"On crée une liste vide qui recevra les résultats.",[]);
+add(2,"<code>parcours</code> remplit la liste (voir la question 4). Elle contient maintenant 4 couples.",R);
+let b;for(const r of R){const m=!b||r[0]<b[0],av=b;if(m)b=r;add(3,`<code>min</code> examine ${r[0]} : ${!av?"c’est le premier minimum.":m?`plus petit que ${av[0]}, il le remplace.`:`pas plus petit que ${b[0]}, on garde ${b[0]}.`}`,R,b,r[1])}
+add(3,"Résultat : <b>(340, ['A', 'B', 'E'])</b>. Sur le réseau complet, de A à I, on obtient (680, ['A', 'B', 'E', 'G', 'I']).",R,b,b[1]);return o}
+
+const Q=[
+{t:"Q3 : longueur d’un chemin",f:q3,i:"Chemin A, D, F, E, H, I sur le réseau complet.",c:`def longueur_chemin(reseau, chemin):
+    precedent = chemin[0]
+    longueur = 0
+    for i in range(1, len(chemin)):
+        longueur += reseau[precedent][chemin[i]]
+        precedent = chemin[i]
+    return longueur`},
+{t:"Q4 : tous les chemins",f:q4,i:"Pour que l’animation reste lisible, on travaille sur un extrait du réseau (sommets A, B, C, E), de A à E.",c:`def parcours(G, depart, arrive, lst_chemins, chemin=None):
+    if chemin is None:
+        chemin = [depart]
+    if depart == arrive:
+        lst_chemins.append((longueur_chemin(G, chemin), chemin))
+        return
+    for sommet in voisins(G, depart):
+        if sommet not in chemin:
+            parcours(G, sommet, arrive, lst_chemins, chemin + [sommet])`},
+{t:"Q5 : le plus court",f:q5,i:"Même extrait du réseau, de A à E. L’examen un par un illustre ce que fait min.",c:`def chemin_plus_court(G, depart, arrive):
+    lst_chemins = []
+    parcours(G, depart, arrive, lst_chemins)
+    return min(lst_chemins)`}];
+
+const $=id=>document.getElementById(id);let q=0,n=0,steps=[],timer=null;
+function draw(s){let e="",v="";const g=s.graph,k=s.path;
+for(const a in g)for(const b in g[a])if(a<b){const[x,y]=P[a],[z,w]=P[b],on=k.some((m,i)=>(m==a&&k[i+1]==b)||(m==b&&k[i+1]==a));
+e+=`<line class="${on?'on':''}" x1="${x}" y1="${y}" x2="${z}" y2="${w}"/>`;const t={BF:.65,CE:.55}[a+b]||.46;v+=`<text class="w" x="${x+(z-x)*t}" y="${y+(w-y)*t}">${g[a][b]}</text>`}
+for(const a in g){const[x,y]=P[a],c=a==s.cur?'cur':k.includes(a)?'on':'';v+=`<circle class="${c}" cx="${x}" cy="${y}" r="19"/><text class="n ${c?'n'+c:''}" x="${x}" y="${y}">${a}</text>`}
+$('g').innerHTML=e+v}
+function show(){const s=steps[n];[...$('code').children].forEach((d,i)=>d.classList.toggle('on',i==s.line));
+$('why').innerHTML=s.why;$('vars').innerHTML=Object.entries(s.vars).map(([k,v])=>`<p style="margin:4px 0"><b>${k}</b> : <code>${v}</code></p>`).join('');
+$('count').textContent=`Étape ${n+1} sur ${steps.length}`;$('bar').value=n;draw(s)}
+function pause(){clearInterval(timer);timer=null;$('play').textContent='Lecture'}
+function go(i){n=Math.max(0,Math.min(steps.length-1,i));show()}
+function play(){if(timer)return pause();if(n==steps.length-1)go(0);$('play').textContent='Pause';timer=setInterval(()=>{go(n+1);if(n==steps.length-1)pause()},+$('speed').value)}
+function load(i){pause();q=i;steps=Q[i].f();n=0;$('intro').textContent=Q[i].i;$('bar').max=steps.length-1;
+$('code').innerHTML=Q[i].c.split('\n').map(x=>`<div>${x}</div>`).join('');
+[...$('tabs').children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i));show()}
+Q.forEach((x,i)=>{const b=document.createElement('button');b.textContent=x.t;b.onclick=()=>load(i);$('tabs').append(b)});
+$('first').onclick=()=>{pause();go(0)};$('prev').onclick=()=>{pause();go(n-1)};$('next').onclick=()=>{pause();go(n+1)};
+$('stop').onclick=()=>{pause();go(0)};$('play').onclick=play;$('bar').oninput=e=>{pause();go(+e.target.value)};
+$('speed').onchange=()=>{if(timer){pause();play()}};
+addEventListener('keydown',e=>{if(/SELECT|INPUT/.test(e.target.tagName))return;
+if(e.key=='ArrowRight')$('next').click();else if(e.key=='ArrowLeft')$('prev').click();else if(e.key=='Escape')$('stop').click();else if(e.key==' '){e.preventDefault();play()}});
+const root=document.documentElement;
+function theme(t){root.dataset.theme=t;root.style.colorScheme=t;$('theme').textContent=t=='dark'?'☀️ Mode clair':'🌙 Mode sombre'}
+let saved;try{saved=localStorage.getItem('theme')}catch(e){}
+theme(saved||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
+$('theme').onclick=()=>{const t=root.dataset.theme=='dark'?'light':'dark';theme(t);try{localStorage.setItem('theme',t)}catch(e){}};
+load(0);
+</script>
+</body>
+</html>
